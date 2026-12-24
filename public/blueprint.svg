@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 940" fill="none">
+  <defs>
+    <pattern id="grid" patternUnits="userSpaceOnUse" width="48" height="48"><path d="M0 0H48V48M0 24H48M24 0V48" stroke="#9bcdff" opacity=".08"/><path d="M0 4V0H4" stroke="#97d4ff" opacity=".6"/></pattern>
+    <radialGradient id="halo"><stop stop-color="#199af5" stop-opacity=".3"/><stop offset="1" stop-color="#2783ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glass" cx=".3" cy=".16" r=".9"><stop stop-color="#fff"/><stop offset=".35" stop-color="#3584eb"/><stop offset=".9" stop-color="#101d44"/><stop offset="1" stop-color="currentColor"/></radialGradient>
+    <g id="coil" stroke="#85d4ff">
+      <circle r="240" fill="url(#halo)" stroke-opacity=".2"/>
+      <circle r="221" stroke-dasharray="3 12" stroke-width="7" opacity=".27"/>
+      <circle r="194" stroke-dasharray="90 50 190 110" stroke-width="2" opacity=".63"/>
+      <circle r="162" stroke-dasharray="2 4" opacity=".35"/>
+      <circle r="116" stroke-width="14" opacity=".1"/>
+      <circle r="124" stroke-dasharray="30 7" opacity=".7"/>
+      <circle r="64" stroke-width="2" opacity=".45"/>
+      <circle r="50" stroke-width="22" stroke-dasharray="12 12" opacity=".25"/>
+      <circle r="29" fill="url(#glass)" opacity=".88"/>
+      <g stroke-width="1.5" opacity=".7">
+        <ellipse rx="157" ry="41" transform="rotate(-45)"/>
+        <ellipse rx="157" ry="41" transform="rotate(15)"/>
+        <ellipse rx="157" ry="41" transform="rotate(75)"/>
+        <circle cx="72" cy="-78" r="6" fill="#c6f7ff"/>
+        <circle cx="-151" cy="-40" r="4" fill="#c6f7ff"/>
+      </g>
+    </g>
+    <g id="left">
+      <g stroke="#63c7ff" stroke-width="1.8" opacity=".47">
+        <path d="M-20 78H159L222 141H399L435 105H573M-20 92H153L216 155H408L444 119H537"/>
+        <path d="M-20 576H112L191 655V788L283 880H650M-20 592H106L177 663V797L280 900H519"/>
+        <path d="M121 0V117L92 146V228M70 0V139L26 183V273M16 472V618L80 682V846L54 872V945"/>
+        <circle cx="573" cy="105" r="5"/><circle cx="537" cy="119" r="4"/><circle cx="92" cy="228" r="5"/><circle cx="650" cy="880" r="6"/>
+        <path d="M430 62H520L548 90H689M-10 56H263L307 100H387M228 60V97H196L145 148V258"/>
+      </g>
+      <use href="#coil" x="102" y="371"/>
+      <circle cx="222" cy="141" r="13" fill="url(#glass)"/>
+      <circle cx="112" cy="576" r="10" fill="url(#glass)"/>
+      <circle cx="399" cy="141" r="7" fill="url(#glass)" color="#ffc72a"/>
+      <use href="#coil" transform="translate(425 776) scale(.58)" opacity=".28"/>
+    </g>
+  </defs>
+  <rect width="1500" height="940" fill="url(#grid)"/>
+  <use href="#left" color="#16b6fb"/>
+  <use href="#left" transform="translate(1500 0) scale(-1 1)" color="#c066ff"/>
+</svg>

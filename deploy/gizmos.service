@@ -1,0 +1,20 @@
+[Unit]
+Description=Gizmos (爆珠发明) Multiplayer Web Board Game
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/gizmos
+ExecStart=/usr/bin/node /opt/gizmos/server/index.js
+Environment=HOST=127.0.0.1
+Environment=PORT=3001
+Environment=TRUST_PROXY_AUTH=1
+DynamicUser=yes
+StateDirectory=gizmos
+StateDirectoryMode=0700
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

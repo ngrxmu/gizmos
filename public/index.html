@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>爆珠发明 · Gizmos 多人联机版</title>
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
+  <link rel="stylesheet" href="lab.css?v=20261224a" />
+</head>
+<body>
+  <!-- 氛围光晕与星尘蓝图背景 -->
+  <div class="bg-glow" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+    <div class="orb orb-c"></div>
+  </div>
+  <canvas id="bgVfxCanvas" class="vfx-canvas bg-canvas" aria-hidden="true"></canvas>
+  <canvas id="fxCanvas" class="vfx-canvas fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- 连锁全屏高能横幅 -->
+  <div id="comboOverlay" class="combo-overlay" aria-live="polite"></div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ==================== 视图 1：联机大厅 ==================== -->
+  <div id="lobbyView" class="view">
+    <div class="lobby-shell">
+      <header class="lobby-header">
+        <a href="/" class="back-hub" id="backHubLink">← 返回 OpenPlayYard</a>
+        <div class="conn-badge" id="connBadge">
+          <span class="dot"></span>
+          <span class="text">连接服务器中...</span>
+        </div>
+      </header>
+
+      <div class="lobby-hero">
+        <div class="hero-marbles" aria-hidden="true">
+          <span class="marble m-red lg" title="热能红"><svg viewBox="0 0 24 24"><path d="M12 3c.5 3.6-2.8 5.2-2.8 8.3a3.6 3.6 0 0 0 7.2 0c0-2-1.1-3.6-2-4.8 2.4 1.2 4.1 3.5 4.1 6.4a6.5 6.5 0 1 1-13 0C5.5 8.4 9.5 6.3 12 3z" fill="currentColor"/></svg></span>
+          <span class="marble m-yellow lg" title="电能黄"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l9.5-12H13l0-8z" fill="currentColor"/></svg></span>
+          <span class="marble m-blue lg" title="原子蓝"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(60 12 12)" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="9" ry="3.8" transform="rotate(120 12 12)" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+          <span class="marble m-black lg" title="电池黑"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9.5" y="3" width="5" height="3" rx="1" fill="currentColor"/><path d="M9.5 11.5h5M12 9v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+        </div>
+        <h1>爆珠发明 <span class="sub-en">GIZMOS</span></h1>
+        <p class="hero-subtitle">2～4 人 · 收集能量球，建造装置，触发连锁反应</p>
+      </div>
+
+      <div class="lobby-grid">
+        <section class="panel lobby-card">
+          <h2>加入科学博览会</h2>
+          <div class="field">
+            <div class="field-label-row">
+              <label for="nicknameInput">你的发明家昵称</label>
+              <span id="accountSyncBadge" class="account-sync-badge hidden"></span>
+            </div>
+            <input id="nicknameInput" type="text" maxlength="32" placeholder="输入昵称，例如：爱因斯坦" autocomplete="off" />
+          </div>
+
+          <div class="lobby-actions">
+            <button id="createRoomBtn" class="btn btn-primary btn-lg">
+              <span>创建新房间</span>
+            </button>
+            <button class="btn learn-entry" data-learn>教学模式</button>
+          </div>
+
+          <div class="divider"><span>或者通过房间号加入</span></div>
+
+          <div class="join-row">
+            <input id="roomCodeInput" type="text" maxlength="6" placeholder="4位房间码，如 A7K9" autocomplete="off" />
+            <button id="joinRoomBtn" class="btn btn-secondary">加入房间</button>
+          </div>
+
+          <div class="lobby-tips">
+            <button id="openRulesFromLobby" class="link-btn">规则速查</button>
+            <button class="link-btn" data-stats>胜率统计</button>
+          </div>
+        </section>
+
+        <section class="panel lobby-card">
+          <div class="panel-head-row">
+            <h2>当前活跃房间</h2>
+            <button id="refreshRoomsBtn" class="btn btn-ghost btn-sm">刷新</button>
+          </div>
+          <div id="roomListBox" class="room-list">
+            <div class="empty-hint">还没有公开房间。创建房间，邀请朋友一起玩。</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 视图 2：房间等待室 ==================== -->
+  <div id="waitingView" class="view hidden">
+    <div class="waiting-shell">
+      <header class="lobby-header">
+        <button id="leaveWaitingBtn" class="btn btn-ghost btn-sm">← 退出房间</button>
+        <button id="openRulesFromWait" class="btn btn-ghost btn-sm">📖 游戏规则</button>
+      </header>
+
+      <div class="waiting-grid">
+        <section class="panel waiting-main">
+          <div class="room-code-banner">
+            <div>
+              <div class="tiny-label">房间邀请码</div>
+              <div class="big-code" id="waitRoomCode">----</div>
+            </div>
+            <div class="invite-actions">
+              <button id="copyInviteBtn" class="btn btn-primary">🔗 复制邀请链接</button>
+            </div>
+          </div>
+
+          <p class="invite-hint">把链接发给微信群或朋友，对方点开填个昵称即可直接进房（支持 2～4 人）。</p>
+
+          <div class="seats-header">
+            <h3>参赛发明家 (<span id="waitPlayerCount">0</span>/4)</h3>
+            <span id="hostHintTag" class="badge-soft"></span>
+          </div>
+
+          <div id="waitSeats" class="seats-grid"></div>
+
+          <div class="waiting-tools">
+            <button class="btn learn-entry" data-learn>教学模式</button>
+            <button class="btn btn-ghost" data-stats>胜率统计</button>
+            <span>单人练习，开局自动返回</span>
+          </div>
+          <div id="hostControls" class="host-controls hidden">
+            <button id="addBotBtn" class="btn btn-secondary">🤖 + 添加 AI 机器人</button>
+            <button id="startGameBtn" class="btn btn-primary btn-lg">🚀 开始游戏</button>
+          </div>
+          <div id="guestWaitNote" class="guest-wait-note hidden">
+            ⏳ 正在等待房主开始游戏...
+          </div>
+        </section>
+
+        <section class="panel waiting-chat">
+          <h3>房间聊天</h3>
+          <div id="waitChatList" class="chat-messages"></div>
+          <form id="waitChatForm" class="chat-input-row">
+            <input id="waitChatInput" type="text" maxlength="120" placeholder="打个招呼..." autocomplete="off" />
+            <button type="submit" class="btn btn-secondary btn-sm">发送</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 视图 3：人体工学驾驶舱桌面 ==================== -->
+  <div id="gameView" class="view hidden">
+    <!-- 顶部 HUD 栏：房间信息 + 全体玩家实时战况条 + 功能控制 -->
+    <header class="game-topbar">
+      <div class="top-left">
+        <button id="leaveGameBtn" class="btn btn-ghost btn-xs" title="离开当前对局">退出</button>
+        <button class="top-chip code-chip" id="copyInviteInGame" title="复制邀请链接">#<strong id="gameRoomCode">----</strong></button>
+        <button class="top-chip round-chip" id="showOrder" title="行动顺序和得分明细">第 <strong id="gameRound">1</strong> 轮 ▾</button>
+
+      </div>
+
+      <!-- 全体玩家实时切换条（常驻顶部，点击即可查看任意对手面板） -->
+      <div id="playerTabs" class="player-strip"></div>
+
+      <div class="top-right">
+        <button id="soundToggleBtn" class="btn btn-ghost btn-xs" title="切换音效音量（标准/轻音/静音）">🔊 音效</button>
+        <button id="vfxToggleBtn" class="btn btn-ghost btn-xs" title="切换粒子与光效">✨ 特效</button>
+        <button id="openRulesFromGame" class="btn btn-ghost btn-xs" title="查看规则">📖 规则</button>
+        <button id="toggleDrawerBtn" class="btn btn-secondary btn-xs" title="行动日志与聊天">
+          💬 日志<span id="chatUnreadDot" class="unread-dot hidden"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 回合行动引导条（内置终局警报） -->
+    <div id="turnBanner" class="turn-banner">
+      <div class="turn-banner-main">
+        <span id="turnStatusIcon" class="turn-icon">⏳</span>
+        <div id="turnStatusText" class="turn-text">加载对局中...</div>
+        <span id="endAlertBanner" class="end-alert-pill hidden"></span>
+      </div>
+      <div id="turnBannerActions" class="turn-actions"></div>
+    </div>
+
+
+
+
+    <!-- 主驾驶舱工作台：左侧能量滑道 | 中央3级无横滑市场 | 右侧固定个人仪表盘与已建引擎 -->
+    <main class="cockpit-grid">
+      <!-- 1. 立体玻璃弹珠滑道 -->
+      <aside class="panel dispenser-panel" id="dispenserPanel">
+        <div class="dispenser-head">
+          <h3>能量滑道</h3>
+          <span class="bag-count">余 <strong id="bagCount">0</strong></span>
+        </div>
+        <div class="dispenser-tube-wrap">
+          <div class="dispenser-funnel" aria-hidden="true"></div>
+          <div class="dispenser-chute" id="energyRowBox"></div>
+        </div>
+        <div class="dispenser-foot" id="dispenserHint">点球拿取</div>
+      </aside>
+
+      <!-- 2. 公共发明市场（3 / 2 / 1 级全览，零横向滑动） -->
+      <section class="panel tiers-panel" aria-label="装置市场">
+        <div class="tier-row" data-level="3">
+          <button class="deck-pile tier-3" data-research="3" title="点击研发 3 级牌堆">
+            <span class="pile-badge">III</span>
+            <span class="pile-label">3 级研发</span>
+            <span class="pile-count" id="deckCount3">0 张</span>
+          </button>
+          <div class="tier-cards tier-cards-3" id="displayRow3"></div>
+        </div>
+
+        <div class="tier-row" data-level="2">
+          <button class="deck-pile tier-2" data-research="2" title="点击研发 2 级牌堆">
+            <span class="pile-badge">II</span>
+            <span class="pile-label">2 级研发</span>
+            <span class="pile-count" id="deckCount2">0 张</span>
+          </button>
+          <div class="tier-cards tier-cards-2" id="displayRow2"></div>
+        </div>
+
+        <div class="tier-row" data-level="1">
+          <button class="deck-pile tier-1" data-research="1" title="点击研发 1 级牌堆">
+            <span class="pile-badge">I</span>
+            <span class="pile-label">1 级研发</span>
+            <span class="pile-count" id="deckCount1">0 张</span>
+          </button>
+          <div class="tier-cards tier-cards-1" id="displayRow1"></div>
+        </div>
+      </section>
+
+      <!-- 3. 固定右侧：我的发明家驾驶舱（属性 + 能量环 + 存档区 + 已建装置引擎常驻可见） -->
+      <aside class="panel cockpit-panel" id="dashboardPanel" aria-label="发明家仪表盘">
+        <!-- 面板顶栏：当前查看谁的发明台 -->
+        <div class="cockpit-head" id="cockpitHead">
+          <div class="cockpit-owner">
+            <span class="owner-dot" id="dashOwnerDot"></span>
+            <strong id="dashOwnerName">我的发明台</strong>
+            <span class="owner-progress" id="dashOwnerProgress">0/16 · 3级 0/4</span>
+          </div>
+          <div class="cockpit-head-right">
+            <span class="cockpit-vp" id="dashOwnerVp">★0</span>
+            <button id="backToMeBtn" class="btn btn-primary btn-xs hidden">返回我的</button>
+            <button id="closeMobileDockBtn" class="btn btn-ghost btn-xs mobile-only-btn">收起 ✕</button>
+          </div>
+        </div>
+
+        <!-- 固定区 A：能量环 + 发明家能力属性（永不滚走） -->
+        <div class="cockpit-fixed-status">
+          <div class="status-subblock energy-subblock">
+            <div class="subblock-head">
+              <span>⚡ 能量环</span>
+              <span class="cap-tag" id="dashEnergyCap">0 / 5</span>
+            </div>
+            <div id="dashEnergySlots" class="energy-slots"></div>
+          </div>
+
+          <div class="status-subblock stats-subblock">
+            <div class="subblock-head">
+              <span>🎛 能力属性</span>
+            </div>
+            <div id="dashStatsPills" class="stats-pills"></div>
+          </div>
+
+          <div class="status-subblock filed-subblock">
+            <div class="subblock-head">
+              <span>📁 存档区</span>
+              <span class="cap-tag" id="dashFileCap">0 / 1</span>
+            </div>
+            <div id="dashFiledCards" class="filed-cards"></div>
+          </div>
+        </div>
+
+        <!-- 固定区 B：待触发连锁优先区（有连锁时自动浮现最上方） -->
+        <div id="triggerPriorityDock" class="trigger-priority-dock hidden"></div>
+
+        <!-- 固定区 C：5 类引擎快速筛选栏 -->
+        <div class="engine-header-bar">
+          <span class="engine-title">⚙️ 已建装置引擎</span>
+          <div id="engineFilterTabs" class="engine-filter-tabs"></div>
+        </div>
+
+        <!-- 已建装置紧凑双列引擎区（常驻右侧，一眼全览） -->
+        <div class="engine-scroll-area" id="dashGizmoColumns"></div>
+
+        <!-- 查看对手时的底部“我的能量”防迷路条 -->
+        <div id="myMiniStatusBar" class="my-mini-bar hidden"></div>
+      </aside>
+    </main>
+
+    <button id="dockScrim" aria-label="收起发明台" class="hidden"></button>
+    <!-- 小屏/平板底部常驻悬浮栏：随时展开查看/触发我的已建装置 -->
+    <div id="mobileEngineBar" class="mobile-engine-bar">
+      <div id="compactMyHud" class="compact-my-hud"></div>
+      <button class="btn btn-ghost btn-sm" id="mobileFiles">存档</button>
+      <button id="toggleMobileDockBtn" class="btn btn-primary btn-sm">⚙️ 我的装置</button>
+    </div>
+
+    <!-- 右侧滑出抽屉：日志与聊天 -->
+    <aside id="sideDrawer" class="side-drawer hidden">
+      <div class="drawer-head">
+        <div class="drawer-tabs">
+          <button class="drawer-tab active" data-tab="log">行动日志</button>
+          <button class="drawer-tab" data-tab="chat">房间聊天</button>
+        </div>
+        <button id="closeDrawerBtn" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="drawerLogPane" class="drawer-pane">
+        <div id="gameLogList" class="log-list"></div>
+      </div>
+      <div id="drawerChatPane" class="drawer-pane hidden">
+        <div id="gameChatList" class="chat-messages"></div>
+        <div class="quick-emotes">
+          <button class="emote-btn" data-msg="⚡ 连锁停不下来了！">⚡ 连锁</button>
+          <button class="emote-btn" data-msg="😱 别抢我的能量球！">😱 别抢球</button>
+          <button class="emote-btn" data-msg="👏 好强的一波操作！">👏 厉害</button>
+          <button class="emote-btn" data-msg="🤔 让我算算费用...">🤔 思考中</button>
+        </div>
+        <form id="gameChatForm" class="chat-input-row">
+          <input id="gameChatInput" type="text" maxlength="120" placeholder="发送聊天消息..." autocomplete="off" />
+          <button type="submit" class="btn btn-secondary btn-sm">发送</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 悬浮卡片详情预览浮层（悬停紧凑引擎卡时显示完整详情） -->
+  <div id="cardHoverTip" class="card-hover-tip hidden" role="tooltip"></div>
+
+  <!-- ==================== 弹窗 1：研发选择 ==================== -->
+  <div id="researchModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-lg">
+      <div class="modal-head">
+        <h3 id="researchModalTitle">🔬 研发图纸</h3>
+      </div>
+      <p class="modal-sub">选 1 张建造或存档，其余放回牌堆底。全部放回也会消耗这次研发。</p>
+      <div id="researchEnergy"></div>
+      <div id="researchCardsGrid" class="research-grid"></div>
+      <div class="modal-foot">
+        <button id="researchCancelBtn" class="btn btn-ghost">全部放回牌堆底（放弃）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：建造确认（含转换器详情） ==================== -->
+  <div id="buildModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🔧 确认建造装置</h3>
+        <button id="closeBuildModal" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="buildModalBody"></div>
+      <div class="modal-foot">
+        <button id="cancelBuildBtn" class="btn btn-ghost">取消</button>
+        <button id="confirmBuildBtn" class="btn btn-primary">确认建造</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：游戏结束结算 ==================== -->
+  <div id="endModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-lg">
+      <div class="modal-head">
+        <h3>🏆 科学博览会颁奖典礼</h3>
+      </div>
+      <div id="endScoreboardBody"></div>
+      <div class="modal-foot" id="endModalFoot"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 4：游戏规则速查 ==================== -->
+  <div id="rulesModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-lg">
+      <div class="modal-head">
+        <h3>📖 《爆珠发明》30 秒速查规则</h3>
+        <button id="closeRulesModal" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="rules-content">
+        <div class="rule-section">
+          <h4>行动顺序和胜负</h4>
+          <p>共 <strong>52 颗能量球</strong>（红/黄/蓝/黑各 13 颗，滑道常驻 6 颗）；1/2/3 级卡库各 36 张（<strong>3 级每局随机移除 20 张、仅使用 16 张</strong>），场上展示 4/3/2 张。开局随机排座，每人依次做一个主行动，处理完连锁后换人。点顶部轮次查看顺序。当任意玩家建满 <strong>16 张装置（含起始卡）</strong> 或 <strong>4 张 3 级装置</strong> 时，完成当前完整轮次后结算总分！平局顺位：<strong>总分 → 已建装置总数 → 能量环余球数 → 顺时针距先手最远者胜</strong>。</p>
+        </div>
+        <div class="rule-section">
+          <h4>每回合 4 选 1</h4>
+          <ul>
+            <li><strong>拿球（Pick）</strong>：点滑道中的球预览，再确认拿 1 颗放入能量环（初始上限 5 颗）。</li>
+            <li><strong>建造（Build）</strong>：消耗对应颜色和数量的能量球，建造公共展示区或你存档区的 1 张装置，花掉的球返回袋中。</li>
+            <li><strong>存档（File）</strong>：把场上 1 张装置保留到你的存档区（初始上限 1 张），并触发所有“存档触发”装置（起始自带：存档时盲抽 1 球！注意：盲抽不触发“拿球触发”）。</li>
+            <li><strong>研发（Research）</strong>：点击 1/2/3 级牌堆顶，翻看若干张牌（初始 3 张），选 1 张直接建造或存档（均会触发对应连锁），或全部放回牌堆底。</li>
+          </ul>
+        </div>
+        <div class="rule-section">
+          <h4>连锁与转换器</h4>
+          <ul>
+            <li>当你执行 <strong>存档 / 拿球 / 建造</strong> 时，发明台里满足条件的装置会亮起<strong>金光</strong>，按顺序选择或点「全部触发」。有些奖励还要手动选球或选牌。奖励包括（盲抽球、再拿球、加分、免费研发，或<strong>从展示区/存档区免费建 1 级卡</strong>！）。</li>
+            <li><strong>彩色通用卡（🌈，7 费 3 级终局计分卡）</strong>：可用任意颜色组合的 7 颗能量球建造，并且<strong>视为同时拥有红/黄/蓝/黑 4 种颜色</strong>——建造彩色卡可同时触发你全部颜色的“建造触发”装置！</li>
+            <li><strong>连锁套娃</strong>：刚建好的卡不会触发导致它诞生的那次建造，但可被同回合后续连锁触发；每张装置每回合最多触发 1 次。</li>
+            <li><strong>转换器任意串联</strong>：建造时系统会自动计算最优串联方案（支持官方规则的先变色→再倍增→再变色、双倍增串联与双效转换器），每张转换器每回合限用 1 次。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="okRulesBtn" class="btn btn-primary">明白了，开始发明！</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/opy-player-stats.js"></script>
+  <script src="audio.js?v=20261224a"></script>
+  <script src="vfx.js?v=20261224a"></script>
+  <dialog id="inspect" class="lab-dialog" aria-labelledby="detailTitle">
+    <div class="lab-head"><h3 id="detailTitle"></h3><button class="btn btn-ghost btn-sm" data-close>关闭</button></div>
+    <div id="detailContent"></div>
+  </dialog>
+  <dialog id="stats" class="lab-dialog" aria-label="胜率统计">
+    <div class="lab-head"><h3>胜率统计</h3><button class="btn btn-ghost btn-sm" data-close>关闭</button></div>
+    <p class="note">只统计开局时至少有两位真人的已结算对局。按开局昵称合并，AI 不上榜。</p>
+    <div class="stats-tools"><input id="statsFilter" type="search" aria-label="搜索昵称" placeholder="搜索昵称"><button class="btn btn-ghost" id="statsRefresh">刷新</button></div>
+    <div class="stats-scroll"><table id="statTable"><thead><tr><th>昵称</th><th>场次</th><th>胜场</th><th>胜率</th></tr></thead><tbody id="statRows"></tbody></table></div>
+    <p role="status" id="statMessage" class="note"></p>
+  </dialog>
+  <dialog id="lesson" class="lab-dialog" aria-labelledby="lessonTitle">
+    <div class="lab-head"><strong>教学模式</strong><span id="lessonStep"></span>
+      <button class="btn btn-ghost btn-sm" id="learnRules">查规则</button><button class="btn btn-ghost btn-sm" data-close>退出教学</button></div>
+    <progress id="lessonProgress" max="10" value="1"></progress>
+    <div id="lessonStage">
+      <div class="learn-copy"><h3 id="lessonTitle" tabindex="-1"></h3><p id="lessonText"></p></div>
+      <div id="learnGame"></div>
+      <div id="lessonFeedback" role="status"></div>
+    </div>
+    <div id="lessonBook" class="hidden"></div>
+    <div class="learn-steps"><button class="btn btn-ghost" id="lessonBack">上一步</button><button class="btn btn-primary" id="lessonNext">继续</button></div>
+  </dialog>
+  <script src="guide.js?v=20261224a"></script>
+  <script src="app.js?v=20261224a"></script>
+</body>
+</html>

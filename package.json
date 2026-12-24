@@ -1,0 +1,14 @@
+{
+  "name": "gizmos-web",
+  "version": "1.0.0",
+  "description": "《爆珠发明》Gizmos 2-4人联机 Web 桌游",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/preview.test.js && node test/winStats.test.js && node test/auth.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
