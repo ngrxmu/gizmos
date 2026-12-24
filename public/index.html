@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>爆珠发明 · Gizmos 多人联机版</title>
-  <link rel="stylesheet" href="styles.css?v=20261224a" />
-  <link rel="stylesheet" href="lab.css?v=20261224a" />
+  <link rel="stylesheet" href="styles.css?v=20261225a" />
+  <link rel="stylesheet" href="lab.css?v=20261225a" />
 </head>
 <body>
   <!-- 氛围光晕与星尘蓝图背景 -->
@@ -174,6 +174,7 @@
       <div class="turn-banner-main">
         <span id="turnStatusIcon" class="turn-icon">⏳</span>
         <div id="turnStatusText" class="turn-text">加载对局中...</div>
+        <span id="turnComboBadge" class="turn-combo-pill hidden"></span>
         <span id="endAlertBanner" class="end-alert-pill hidden"></span>
       </div>
       <div id="turnBannerActions" class="turn-actions"></div>
@@ -394,6 +395,7 @@
             <li><strong>彩色通用卡（🌈，7 费 3 级终局计分卡）</strong>：可用任意颜色组合的 7 颗能量球建造，并且<strong>视为同时拥有红/黄/蓝/黑 4 种颜色</strong>——建造彩色卡可同时触发你全部颜色的“建造触发”装置！</li>
             <li><strong>连锁套娃</strong>：刚建好的卡不会触发导致它诞生的那次建造，但可被同回合后续连锁触发；每张装置每回合最多触发 1 次。</li>
             <li><strong>转换器任意串联</strong>：建造时系统会自动计算最优串联方案（支持官方规则的先变色→再倍增→再变色、双倍增串联与双效转换器），每张转换器每回合限用 1 次。</li>
+            <li><strong>快捷操作</strong>：桌面端可按数字键 <strong>1～6</strong> 快速预览/拿取滑道能量球（再按同数字或 <strong>Enter</strong> 确认），按 <strong>Esc</strong> 取消当前预览或关闭弹窗。</li>
           </ul>
         </div>
       </div>
@@ -404,8 +406,8 @@
   </div>
 
   <script src="/js/opy-player-stats.js"></script>
-  <script src="audio.js?v=20261224a"></script>
-  <script src="vfx.js?v=20261224a"></script>
+  <script src="audio.js?v=20261225a"></script>
+  <script src="vfx.js?v=20261225a"></script>
   <dialog id="inspect" class="lab-dialog" aria-labelledby="detailTitle">
     <div class="lab-head"><h3 id="detailTitle"></h3><button class="btn btn-ghost btn-sm" data-close>关闭</button></div>
     <div id="detailContent"></div>
@@ -429,7 +431,7 @@
     <div id="lessonBook" class="hidden"></div>
     <div class="learn-steps"><button class="btn btn-ghost" id="lessonBack">上一步</button><button class="btn btn-primary" id="lessonNext">继续</button></div>
   </dialog>
-  <script src="guide.js?v=20261224a"></script>
-  <script src="app.js?v=20261224a"></script>
+  <script src="guide.js?v=20261225a"></script>
+  <script src="app.js?v=20261225a"></script>
 </body>
 </html>

@@ -1,15 +1,15 @@
 (() => {
   'use strict';
 
-  // Pentatonic + Lydian frequencies across 2.5 octaves for musical combo scaling
+  // Pentatonic + Lydian scale across 2.5 octaves for ascending chain-reaction chimes
   const COMBO_SCALE = [
-    523.25, // C5
-    587.33, // D5
-    659.25, // E5
-    739.99, // F#5
-    783.99, // G5
-    880.00, // A5
-    987.77, // B5
+    523.25,  // C5
+    587.33,  // D5
+    659.25,  // E5
+    739.99,  // F#5
+    783.99,  // G5
+    880.00,  // A5
+    987.77,  // B5
     1046.50, // C6
     1174.66, // D6
     1318.51, // E6
@@ -64,21 +64,22 @@
           if (!AC) return null;
           this.ctx = new AC();
 
+          // Master DynamicsCompressor prevents clipping during huge chain reactions
           this.compressor = this.ctx.createDynamicsCompressor();
-          this.compressor.threshold.value = -14;
+          this.compressor.threshold.value = -15;
           this.compressor.knee.value = 18;
-          this.compressor.ratio.value = 5;
-          this.compressor.attack.value = 0.005;
+          this.compressor.ratio.value = 6;
+          this.compressor.attack.value = 0.004;
           this.compressor.release.value = 0.14;
 
           this.master = this.ctx.createGain();
           this.master.gain.value = VOLUME_MAP[this.mode];
 
-          // Lightweight impulse response for subtle laboratory glass room reverb
+          // Subtle glass-workshop room ambience reverb
           this.reverbNode = this.ctx.createConvolver();
-          this.reverbNode.buffer = this._createReverbIR(0.65, 2.8);
+          this.reverbNode.buffer = this._createReverbIR(0.62, 3.0);
           this.reverbGain = this.ctx.createGain();
-          this.reverbGain.gain.value = 0.22;
+          this.reverbGain.gain.value = 0.2;
 
           this.compressor.connect(this.master);
           this.compressor.connect(this.reverbNode);
@@ -86,7 +87,7 @@
           this.reverbGain.connect(this.master);
           this.master.connect(this.ctx.destination);
 
-          this.noiseBuffer = this._createNoiseBuffer(0.6);
+          this.noiseBuffer = this._createNoiseBuffer(0.65);
         }
         if (this.ctx.state === 'suspended') {
           this.ctx.resume().catch(() => {});
@@ -121,7 +122,7 @@
       return buf;
     }
 
-    _jitter(base, pct = 0.025) {
+    _jitter(base, pct = 0.022) {
       return base * (1 + (Math.random() * 2 - 1) * pct);
     }
 
@@ -132,9 +133,10 @@
       type = 'sine',
       vol = 0.14,
       delay = 0,
-      attack = 0.008,
+      attack = 0.007,
       detune = 0,
-      filterFreq = null
+      filterFreq = null,
+      filterEnd = null
     }) {
       const ctx = this._ensureCtx();
       if (!ctx) return;
@@ -156,6 +158,9 @@
         const filt = ctx.createBiquadFilter();
         filt.type = 'lowpass';
         filt.frequency.setValueAtTime(filterFreq, t);
+        if (filterEnd !== null) {
+          filt.frequency.exponentialRampToValueAtTime(Math.max(80, filterEnd), t + dur);
+        }
         osc.connect(filt);
         filt.connect(gain);
       } else {
@@ -191,7 +196,7 @@
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(vol, t + 0.006);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       src.connect(filt);
@@ -201,141 +206,189 @@
       src.stop(t + dur + 0.03);
     }
 
-    // 1. Glass marble pick — distinct timbre per energy color!
-    pick(color = 'blue') {
-      // Crisp glass clink transient
-      this._noise({ dur: 0.025, vol: 0.12, filterType: 'bandpass', freq: this._jitter(4200, 0.06), q: 6 });
-      this._tone({ freq: this._jitter(2650, 0.04), dur: 0.045, type: 'sine', vol: 0.09, attack: 0.002 });
-
-      if (color === 'red') {
-        // Thermal red: warm fiery fifth
-        this._tone({ freq: this._jitter(587.33), dur: 0.13, type: 'triangle', vol: 0.14, delay: 0.01 });
-        this._tone({ freq: this._jitter(880.0), dur: 0.15, type: 'sine', vol: 0.11, delay: 0.045 });
-      } else if (color === 'yellow') {
-        // Electric yellow: crisp high-voltage spark chime
-        this._tone({ freq: this._jitter(659.25), freqEnd: 720, dur: 0.09, type: 'sawtooth', vol: 0.06, delay: 0.01, filterFreq: 2400 });
-        this._tone({ freq: this._jitter(987.77), dur: 0.13, type: 'triangle', vol: 0.12, delay: 0.04 });
-        this._tone({ freq: this._jitter(1318.5), dur: 0.12, type: 'sine', vol: 0.08, delay: 0.075 });
-      } else if (color === 'black') {
-        // Battery black: deep mechanical magnetic pulse
-        this._tone({ freq: this._jitter(220), freqEnd: 145, dur: 0.14, type: 'triangle', vol: 0.18, delay: 0.008 });
-        this._tone({ freq: this._jitter(440), dur: 0.12, type: 'sine', vol: 0.11, delay: 0.035 });
-        this._tone({ freq: this._jitter(659.25), dur: 0.11, type: 'sine', vol: 0.07, delay: 0.065 });
-      } else {
-        // Atomic blue (or default): crystalline harmonic bell
-        this._tone({ freq: this._jitter(783.99), dur: 0.15, type: 'sine', vol: 0.14, delay: 0.01 });
-        this._tone({ freq: this._jitter(1174.66), dur: 0.18, type: 'sine', vol: 0.09, delay: 0.045 });
-      }
-    }
-
-    // 2. Dispenser chute glass refill clatter
-    marbleDrop() {
-      const taps = [0, 0.055, 0.115];
-      taps.forEach((d, idx) => {
-        const f = 1900 + idx * 340;
-        this._noise({ dur: 0.02, vol: 0.055, delay: d, filterType: 'bandpass', freq: this._jitter(f, 0.08), q: 7 });
-        this._tone({ freq: this._jitter(1400 + idx * 210, 0.06), dur: 0.035, type: 'sine', vol: 0.04, delay: d, attack: 0.002 });
+    // Dual-resonant glass marble clack transient (authentic glass-on-glass ping)
+    _glassClack(pitchScale = 1.0, delay = 0, vol = 0.11) {
+      this._noise({
+        dur: 0.022,
+        vol: vol * 0.95,
+        delay,
+        filterType: 'bandpass',
+        freq: this._jitter(4400 * pitchScale, 0.05),
+        q: 7.5
+      });
+      this._tone({
+        freq: this._jitter(2680 * pitchScale, 0.03),
+        dur: 0.048,
+        type: 'sine',
+        vol: vol * 0.85,
+        delay,
+        attack: 0.0015
+      });
+      this._tone({
+        freq: this._jitter(3720 * pitchScale, 0.03),
+        dur: 0.036,
+        type: 'sine',
+        vol: vol * 0.52,
+        delay: delay + 0.003,
+        attack: 0.0015
       });
     }
 
-    // 3. Blind draw from mystery bag
+    // 1. Tactile glass marble pick — distinct timbre per color + ascending pitch on combo chains!
+    pick(color = 'blue', comboStep = 0) {
+      const pitchMul = Math.pow(1.06, Math.min(Math.max(comboStep, 0), 8));
+      this._glassClack(pitchMul, 0, 0.12);
+      // Secondary settling micro-clack in the Energy Ring
+      this._glassClack(pitchMul * 1.12, 0.052, 0.055);
+
+      if (color === 'red') {
+        // Thermal red: warm ruby fifth
+        this._tone({ freq: this._jitter(587.33 * pitchMul), dur: 0.13, type: 'triangle', vol: 0.135, delay: 0.012 });
+        this._tone({ freq: this._jitter(880.0 * pitchMul), dur: 0.15, type: 'sine', vol: 0.1, delay: 0.045 });
+      } else if (color === 'yellow') {
+        // Electric yellow: crisp high-voltage spark chime
+        this._tone({ freq: this._jitter(659.25 * pitchMul), freqEnd: 740 * pitchMul, dur: 0.09, type: 'sawtooth', vol: 0.055, delay: 0.01, filterFreq: 2500 });
+        this._tone({ freq: this._jitter(987.77 * pitchMul), dur: 0.13, type: 'triangle', vol: 0.115, delay: 0.038 });
+        this._tone({ freq: this._jitter(1318.5 * pitchMul), dur: 0.12, type: 'sine', vol: 0.08, delay: 0.072 });
+      } else if (color === 'black') {
+        // Battery black: deep obsidian magnetic chime
+        this._tone({ freq: this._jitter(220 * pitchMul), freqEnd: 155 * pitchMul, dur: 0.14, type: 'triangle', vol: 0.17, delay: 0.008 });
+        this._tone({ freq: this._jitter(440 * pitchMul), dur: 0.13, type: 'sine', vol: 0.11, delay: 0.035 });
+        this._tone({ freq: this._jitter(659.25 * pitchMul), dur: 0.11, type: 'sine', vol: 0.075, delay: 0.065 });
+      } else {
+        // Atomic blue (or default): crystalline harmonic bell
+        this._tone({ freq: this._jitter(783.99 * pitchMul), dur: 0.15, type: 'sine', vol: 0.135, delay: 0.012 });
+        this._tone({ freq: this._jitter(1174.66 * pitchMul), dur: 0.18, type: 'sine', vol: 0.09, delay: 0.045 });
+      }
+    }
+
+    // 2. Dispenser chute glass refill clatter (cascading marbles clicking down the tube)
+    marbleDrop() {
+      const taps = [0, 0.052, 0.108];
+      taps.forEach((d, idx) => {
+        this._glassClack(0.82 + idx * 0.12, d, 0.055 - idx * 0.008);
+      });
+    }
+
+    // 3. Blind draw from mystery dispenser top
     drawBlind(count = 1) {
       const n = Math.min(Math.max(count, 1), 3);
       for (let i = 0; i < n; i++) {
-        const d = i * 0.085;
+        const d = i * 0.088;
         const base = 523.25 * Math.pow(1.18, i);
-        this._noise({ dur: 0.05, vol: 0.06, delay: d, filterType: 'bandpass', freq: 1100, freqEnd: 2400, q: 2.5 });
-        this._tone({ freq: this._jitter(base), dur: 0.14, type: 'sine', vol: 0.11, delay: d + 0.02 });
+        this._noise({ dur: 0.045, vol: 0.058, delay: d, filterType: 'bandpass', freq: 1150, freqEnd: 2600, q: 2.6 });
+        this._glassClack(0.95 + i * 0.1, d + 0.015, 0.065);
+        this._tone({ freq: this._jitter(base), dur: 0.14, type: 'sine', vol: 0.105, delay: d + 0.02 });
         this._tone({ freq: this._jitter(base * 1.5), dur: 0.16, type: 'triangle', vol: 0.07, delay: d + 0.055 });
       }
     }
 
-    // 4. Build Gizmo — scales richly by Tier (1 / 2 / 3) & Rainbow!
+    // 4. Build Gizmo — brass gear ratchet (3 mechanical teeth) + tier-scaled synthesis chord!
     build(level = 1, color = 'blue') {
-      // Mechanical ratchet lock transient
-      this._noise({ dur: 0.04, vol: 0.11, filterType: 'bandpass', freq: 900, freqEnd: 2200, q: 2.2 });
-      this._tone({ freq: 150, freqEnd: 95, dur: 0.11, type: 'triangle', vol: 0.18, attack: 0.004 });
+      // Brass gear ratchet: three crisp ascending mechanical clicks
+      const teeth = [0, 0.032, 0.066];
+      teeth.forEach((d, i) => {
+        const f = 1150 + i * 420;
+        this._noise({ dur: 0.018, vol: 0.095, delay: d, filterType: 'bandpass', freq: this._jitter(f, 0.05), q: 5.5 });
+        this._tone({ freq: 240 + i * 70, freqEnd: 150 + i * 40, dur: 0.032, type: 'triangle', vol: 0.1, delay: d, attack: 0.002 });
+      });
+      // Solid brass bolt lock thud
+      this._tone({ freq: 165, freqEnd: 92, dur: 0.12, type: 'triangle', vol: 0.17, delay: 0.085, attack: 0.004 });
 
       if (color === 'any') {
-        // Prismatic rainbow chord glissando!
+        // Prismatic Level III rainbow glissando
         const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98];
         notes.forEach((f, i) => {
-          this._tone({ freq: f, dur: 0.28, type: i % 2 === 0 ? 'triangle' : 'sine', vol: 0.095, delay: 0.03 + i * 0.04 });
+          this._tone({ freq: f, dur: 0.3, type: i % 2 === 0 ? 'triangle' : 'sine', vol: 0.095, delay: 0.09 + i * 0.042 });
         });
         return;
       }
 
       if (level >= 3) {
-        // Epic Tier-3 grand synthesis chord
-        this._tone({ freq: 130.81, dur: 0.42, type: 'sawtooth', vol: 0.09, delay: 0.02, filterFreq: 680 });
+        // Grand Tier-3 workshop invention chord
+        this._tone({ freq: 130.81, dur: 0.44, type: 'sawtooth', vol: 0.085, delay: 0.085, filterFreq: 760, filterEnd: 420 });
         const chord = [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
         chord.forEach((f, i) => {
           this._tone({
             freq: this._jitter(f, 0.008),
-            dur: 0.36,
+            dur: 0.38,
             type: i < 2 ? 'triangle' : 'sine',
             vol: 0.105,
-            delay: 0.03 + i * 0.045
+            delay: 0.09 + i * 0.045
           });
         });
       } else if (level === 2) {
-        // Rich Tier-2 harmonic triad
+        // Rich Tier-2 brass triad
         const chord = [329.63, 440.0, 554.37, 659.25];
         chord.forEach((f, i) => {
-          this._tone({ freq: this._jitter(f, 0.01), dur: 0.24, type: 'triangle', vol: 0.11, delay: 0.02 + i * 0.048 });
+          this._tone({ freq: this._jitter(f, 0.01), dur: 0.25, type: 'triangle', vol: 0.11, delay: 0.085 + i * 0.046 });
         });
       } else {
-        // Crisp Tier-1 invention latch
-        this._tone({ freq: this._jitter(392.0), dur: 0.14, type: 'triangle', vol: 0.13, delay: 0.02 });
-        this._tone({ freq: this._jitter(523.25), dur: 0.16, type: 'triangle', vol: 0.12, delay: 0.075 });
-        this._tone({ freq: this._jitter(659.25), dur: 0.18, type: 'sine', vol: 0.09, delay: 0.125 });
+        // Crisp Tier-1 brass latch triad
+        this._tone({ freq: this._jitter(392.0), dur: 0.15, type: 'triangle', vol: 0.125, delay: 0.085 });
+        this._tone({ freq: this._jitter(523.25), dur: 0.17, type: 'triangle', vol: 0.115, delay: 0.135 });
+        this._tone({ freq: this._jitter(659.25), dur: 0.19, type: 'sine', vol: 0.09, delay: 0.185 });
       }
     }
 
-    // 5. Converter activation hum
+    // 5. Glowing electric arc hum (Converter activation)
     converter() {
-      this._tone({ freq: 280, freqEnd: 840, dur: 0.22, type: 'sawtooth', vol: 0.075, filterFreq: 1600 });
-      this._tone({ freq: 420, freqEnd: 1260, dur: 0.2, type: 'sine', vol: 0.08, delay: 0.03 });
-      this._noise({ dur: 0.12, vol: 0.05, delay: 0.02, filterType: 'bandpass', freq: 1400, freqEnd: 3800, q: 4 });
+      // Dual-detuned electromagnetic transformer hum rising in harmonics
+      this._tone({ freq: 240, freqEnd: 720, dur: 0.24, type: 'sawtooth', vol: 0.068, filterFreq: 1100, filterEnd: 2400 });
+      this._tone({ freq: 243, freqEnd: 726, dur: 0.24, type: 'sawtooth', vol: 0.055, detune: 8, filterFreq: 1300, filterEnd: 2600 });
+      this._tone({ freq: 480, freqEnd: 1440, dur: 0.22, type: 'sine', vol: 0.075, delay: 0.035 });
+      // Electric arc plasma crackle
+      this._noise({ dur: 0.14, vol: 0.065, delay: 0.02, filterType: 'bandpass', freq: 1600, freqEnd: 4600, q: 5.5 });
+      this._noise({ dur: 0.05, vol: 0.055, delay: 0.11, filterType: 'bandpass', freq: 3800, q: 8 });
     }
 
-    // 6. Archive / File blueprint whoosh + magnetic click
+    // 6. Pneumatic filing click (Archive tube whoosh + solenoid latch)
     file() {
-      this._noise({ dur: 0.14, vol: 0.1, filterType: 'bandpass', freq: 650, freqEnd: 2400, q: 1.8 });
-      this._tone({ freq: 520, freqEnd: 340, dur: 0.09, type: 'triangle', vol: 0.1, delay: 0.04 });
-      this._tone({ freq: 740, dur: 0.08, type: 'sine', vol: 0.09, delay: 0.105 });
+      // Pneumatic tube air burst
+      this._noise({ dur: 0.14, vol: 0.105, filterType: 'bandpass', freq: 580, freqEnd: 2700, q: 2.4 });
+      this._tone({ freq: 560, freqEnd: 310, dur: 0.085, type: 'triangle', vol: 0.09, delay: 0.035 });
+      // Crisp mechanical solenoid latch click
+      this._noise({ dur: 0.02, vol: 0.11, delay: 0.105, filterType: 'highpass', freq: 2400, q: 1.8 });
+      this._tone({ freq: 780, dur: 0.075, type: 'sine', vol: 0.095, delay: 0.105, attack: 0.002 });
     }
 
-    // 7. Research deck fan-out
+    // 7. Research card shuffle (multi-card riffle flicks + curious discovery chime)
     research() {
-      for (let i = 0; i < 3; i++) {
-        this._noise({ dur: 0.04, vol: 0.085, delay: i * 0.055, filterType: 'highpass', freq: 1600 + i * 350, q: 1.4 });
+      for (let i = 0; i < 4; i++) {
+        this._noise({
+          dur: 0.032,
+          vol: 0.078,
+          delay: i * 0.044,
+          filterType: 'bandpass',
+          freq: 1700 + i * 320,
+          q: 2.0
+        });
       }
-      this._tone({ freq: 440, dur: 0.12, type: 'sine', vol: 0.085, delay: 0.05 });
-      this._tone({ freq: 587.33, dur: 0.14, type: 'sine', vol: 0.09, delay: 0.11 });
-      this._tone({ freq: 880, dur: 0.18, type: 'triangle', vol: 0.08, delay: 0.17 });
+      this._tone({ freq: 440, dur: 0.12, type: 'sine', vol: 0.08, delay: 0.07 });
+      this._tone({ freq: 587.33, dur: 0.14, type: 'sine', vol: 0.09, delay: 0.13 });
+      this._tone({ freq: 880, dur: 0.2, type: 'triangle', vol: 0.085, delay: 0.19 });
     }
 
-    // 8. Escalating musical Combo chain + electric spark!
+    // 8. Escalating musical Combo chain + electric cyan/gold spark!
     combo(n = 1) {
       const idx = Math.min(Math.max(n - 1, 0), COMBO_SCALE.length - 1);
       const root = COMBO_SCALE[idx];
 
-      // Subtle electric arc crackle
-      this._noise({ dur: 0.06, vol: 0.075, filterType: 'bandpass', freq: 3200 + idx * 240, q: 5 });
+      // Crisp glass-spark ignition
+      this._glassClack(0.92 + idx * 0.07, 0, 0.085);
+      this._noise({ dur: 0.065, vol: 0.075, filterType: 'bandpass', freq: 3100 + idx * 240, q: 5.5 });
 
-      // Main melodic chime
-      this._tone({ freq: root, dur: 0.18, type: 'triangle', vol: 0.14 });
-      this._tone({ freq: root * 1.25, dur: 0.22, type: 'sine', vol: 0.11, delay: 0.05 });
+      // Main ascending melodic chime
+      this._tone({ freq: root, dur: 0.19, type: 'triangle', vol: 0.14 });
+      this._tone({ freq: root * 1.25, dur: 0.23, type: 'sine', vol: 0.11, delay: 0.048 });
 
       if (n >= 3) {
-        // Add shimmering harmonic fifth & octave sparkle
-        this._tone({ freq: root * 1.5, dur: 0.25, type: 'sine', vol: 0.1, delay: 0.09 });
+        this._tone({ freq: root * 1.5, dur: 0.26, type: 'sine', vol: 0.1, delay: 0.09 });
       }
       if (n >= 5) {
-        // Mega-combo overtone cascade!
-        this._tone({ freq: root * 2.0, dur: 0.3, type: 'triangle', vol: 0.09, delay: 0.13 });
-        this._tone({ freq: root * 0.5, dur: 0.28, type: 'triangle', vol: 0.1, delay: 0.02 });
+        // Super-combo harmonic cascade
+        this._tone({ freq: root * 2.0, dur: 0.32, type: 'triangle', vol: 0.095, delay: 0.13 });
+        this._tone({ freq: root * 0.5, dur: 0.3, type: 'triangle', vol: 0.1, delay: 0.02 });
       }
     }
 
@@ -352,24 +405,24 @@
 
     // 10. Your Turn inviting observatory chime
     yourTurn() {
-      this._tone({ freq: 523.25, dur: 0.16, type: 'sine', vol: 0.1 });
-      this._tone({ freq: 659.25, dur: 0.18, type: 'sine', vol: 0.105, delay: 0.09 });
-      this._tone({ freq: 783.99, dur: 0.28, type: 'triangle', vol: 0.095, delay: 0.18 });
+      this._tone({ freq: 523.25, dur: 0.16, type: 'sine', vol: 0.095 });
+      this._tone({ freq: 659.25, dur: 0.18, type: 'sine', vol: 0.105, delay: 0.085 });
+      this._tone({ freq: 783.99, dur: 0.28, type: 'triangle', vol: 0.095, delay: 0.175 });
     }
 
     // 11. Subtle opponent action tick
     opponentAction() {
-      this._tone({ freq: this._jitter(420, 0.08), dur: 0.055, type: 'sine', vol: 0.038 });
+      this._tone({ freq: this._jitter(420, 0.08), dur: 0.052, type: 'sine', vol: 0.036 });
     }
 
     // 12. Endgame final-round alert horn
     endgameAlert() {
-      this._tone({ freq: 293.66, dur: 0.28, type: 'sawtooth', vol: 0.08, filterFreq: 1100 });
-      this._tone({ freq: 440.0, dur: 0.42, type: 'sawtooth', vol: 0.095, delay: 0.18, filterFreq: 1450 });
-      this._tone({ freq: 587.33, dur: 0.5, type: 'triangle', vol: 0.1, delay: 0.22 });
+      this._tone({ freq: 293.66, dur: 0.28, type: 'sawtooth', vol: 0.075, filterFreq: 1100 });
+      this._tone({ freq: 440.0, dur: 0.44, type: 'sawtooth', vol: 0.09, delay: 0.18, filterFreq: 1450 });
+      this._tone({ freq: 587.33, dur: 0.52, type: 'triangle', vol: 0.1, delay: 0.22 });
     }
 
-    // 13. Grand Victory Fanfare!
+    // 13. Triumphant Inventor's Fanfare (brass lead + shimmering glockenspiel)
     victory(isWinner = true) {
       const melody = isWinner
         ? [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.51]
@@ -382,20 +435,29 @@
         const last = i === melody.length - 1;
         this._tone({
           freq: f,
-          dur: last ? 0.7 : 0.22,
-          type: last ? 'triangle' : 'sine',
-          vol: last ? 0.14 : 0.11,
-          delay: times[i]
+          dur: last ? 0.78 : 0.24,
+          type: last ? 'triangle' : 'sawtooth',
+          vol: last ? 0.135 : 0.075,
+          delay: times[i],
+          filterFreq: last ? null : 1850
+        });
+        // Glockenspiel bell overtone shimmer
+        this._tone({
+          freq: f * 2,
+          dur: last ? 0.55 : 0.16,
+          type: 'sine',
+          vol: last ? 0.065 : 0.04,
+          delay: times[i] + 0.012
         });
         if (isWinner && (i === 3 || last)) {
-          this._tone({ freq: f * 0.5, dur: 0.55, type: 'triangle', vol: 0.1, delay: times[i] });
+          this._tone({ freq: f * 0.5, dur: 0.62, type: 'triangle', vol: 0.105, delay: times[i] });
         }
       });
     }
 
     // 14. Soft UI interaction click
     uiClick() {
-      this._tone({ freq: this._jitter(760, 0.05), freqEnd: 520, dur: 0.038, type: 'sine', vol: 0.045, attack: 0.002 });
+      this._tone({ freq: this._jitter(760, 0.05), freqEnd: 520, dur: 0.036, type: 'sine', vol: 0.045, attack: 0.002 });
     }
 
     // 15. Subtle hover tick (throttled)

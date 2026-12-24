@@ -133,7 +133,7 @@ function findBestPayment(energy, availableConverters, targetColor, neededCost) {
     } else if (e.kind === 'dualDouble') {
       // 官方双色双效倍增器：每种指定色各自拥有 1 次 1->2 倍增机会，共享同一张卡 ID
       for (const x of cols) {
-        doublers.push({ colorIdx: x, cardIdx: ci });
+        doublers.push({ colorIdx: x, cardIdx: ci, isDual: true });
       }
     }
   }
@@ -264,10 +264,12 @@ function findBestPayment(energy, availableConverters, targetColor, neededCost) {
         if (d.colorIdx !== undefined) {
           const c = d.colorIdx;
           if (pool[c] <= 0) continue;
-          // 优先检查：如果同色且同“是否已激活该卡”状态已试过，则跳过对称分支
-          const symBit = (1 << (c * 2 + ((usedCardMask & (1 << d.cardIdx)) ? 1 : 0)));
-          if (triedDblColor & symBit) continue;
-          triedDblColor |= symBit;
+          // 仅对单色倍增器做对称剪枝，避免跳过双色双效倍增器（dualDouble）从而多耗转换器卡数
+          if (!d.isDual) {
+            const symBit = (1 << (c * 2 + ((usedCardMask & (1 << d.cardIdx)) ? 1 : 0)));
+            if (triedDblColor & symBit) continue;
+            triedDblColor |= symBit;
+          }
 
           pool[c]++;
           dfs(pool[0], pool[1], pool[2], pool[3], dblUsedMask | (1 << di), newCardMask, remToAnySum);
@@ -1222,7 +1224,7 @@ function previewPick(state, player, affordability) {
     const unlock = [];
     for (const card of cards) {
       const aff = affordability['display:' + card.id] || affordability['file:' + card.id];
-      if (aff.canPay) continue;
+      if (!aff || aff.canPay) continue;
       const key = card.color + aff.effectiveCost;
       if (!costs.has(key)) {
         const canPay = converters.length
@@ -1483,6 +1485,10 @@ function chooseBestFileCard(state) {
 module.exports = {
   COLORS,
   COLOR_META,
+  DISPLAY_COUNTS,
+  ENERGY_ROW_SIZE,
+  END_GIZMO_COUNT,
+  END_LEVEL3_COUNT,
   createGameState,
   handleAction,
   buildClientView,
@@ -1490,5 +1496,6 @@ module.exports = {
   getPlayerStats,
   getEffectiveCost,
   hasAnyLegalMainAction,
-  findBestPayment
+  findBestPayment,
+  calculateScoreboard
 };

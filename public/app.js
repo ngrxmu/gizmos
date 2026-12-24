@@ -880,11 +880,39 @@
 
     const endAlert = $('endAlertBanner');
     if (game.endTriggered && game.status === 'playing') {
-      endAlert.classList.remove('hidden');
-      endAlert.textContent = '末轮';
+      endAlert.className = 'end-alert-pill final-round';
+      endAlert.textContent = '🏁 末轮结算';
       endAlert.title = game.endTriggerInfo;
+    } else if (game.status === 'playing') {
+      let maxG = 0, maxGName = '', maxL3 = 0, maxL3Name = '';
+      for (const p of game.players) {
+        if (p.gizmos.length > maxG) { maxG = p.gizmos.length; maxGName = p.name; }
+        const l3 = p.gizmos.filter((g) => g.level === 3).length;
+        if (l3 > maxL3) { maxL3 = l3; maxL3Name = p.name; }
+      }
+      if (maxG >= 13 || maxL3 >= 3) {
+        endAlert.className = 'end-alert-pill near-end';
+        const parts = [];
+        if (maxG >= 13) parts.push(`${maxGName} ${maxG}/16装`);
+        if (maxL3 >= 3) parts.push(`${maxL3Name} Ⅲ级${maxL3}/4`);
+        endAlert.textContent = `⚠️ 临近终局 · ${parts.join(' · ')}`;
+        endAlert.title = '任意玩家达到 16 张装置或 4 张 3 级装置时，完成本轮后立刻结算总分';
+      } else {
+        endAlert.className = 'end-alert-pill hidden';
+      }
     } else {
-      endAlert.classList.add('hidden');
+      endAlert.className = 'end-alert-pill hidden';
+    }
+
+    const comboBadge = $('turnComboBadge');
+    if (comboBadge) {
+      const c = turn.comboCount || 0;
+      if (game.status === 'playing' && c >= 2) {
+        comboBadge.textContent = `⚡ 连锁反应 ×${c}！`;
+        comboBadge.classList.remove('hidden');
+      } else {
+        comboBadge.classList.add('hidden');
+      }
     }
 
     renderTurnBanner(game, me, curPlayer, isMyTurn);
@@ -1031,8 +1059,9 @@
           ? ` <span class="ptab-stats-pill opy-ps-clickable" data-opy-username="${esc(p.opyUsername)}" data-opy-name="${esc(cleanName)}" title="点击查看 ${esc(cleanName)} 的 OpenPlayYard 各游戏胜率">📊</span>`
           : '';
 
+        const isNearEnd = game.status === 'playing' && (p.gizmos.length >= 13 || lv3Count >= 3);
         return `
-          <button class="player-chip ${isViewing ? 'viewing' : ''} ${isCur ? 'active-turn' : ''}" data-view-player="${esc(p.id)}" title="点击查看 ${esc(p.name)} 的发明台">
+          <button class="player-chip ${isViewing ? 'viewing' : ''} ${isCur ? 'active-turn' : ''} ${isNearEnd ? 'near-endgame' : ''}" data-view-player="${esc(p.id)}" title="点击查看 ${esc(p.name)} 的发明台">
             <span class="pc-avatar" style="background:${esc(p.avatarColor)}">${esc(p.name.slice(0, 1))}</span>
             <div class="pc-info">
               <div class="pc-name">${isCur ? '▶' : ''}${isMe ? '我 · ' : ''}${esc(p.name)}${statsPill}</div>
@@ -1068,13 +1097,13 @@
     panel.classList.toggle('highlight-pick', isSubPick);
 
     if (isSubPick) {
-      hint.textContent = '⚡ 免费拿球!';
+      hint.textContent = '⚡ 免费拿球 (1-6)';
       hint.style.color = '#38bdf8';
     } else if (isMainPick && !hasSpace) {
       hint.textContent = '能量环已满';
       hint.style.color = '#fca5a5';
     } else if (isMainPick) {
-      hint.textContent = '点球预览';
+      hint.textContent = '点球 / 按 1-6';
       hint.style.color = '#93c5fd';
     } else {
       hint.textContent = '能量队列';
@@ -1088,8 +1117,9 @@
         const act = isSubPick ? 'SUB_PICK' : 'PICK';
         const dropCls = rowChanged ? 'marble-drop-in' : '';
         return `
-          <button class="marble-btn" data-pick-action="${act}" data-pick-index="${idx}" aria-pressed="false" aria-label="${COLOR_NAME[color]}球，第 ${idx+1} 颗" data-marble-color="${color}" ${canClickMarble ? '' : 'disabled'} title="${COLOR_NAME[color]}色能量球">
+          <button class="marble-btn" data-pick-action="${act}" data-pick-index="${idx}" aria-pressed="false" aria-label="${COLOR_NAME[color]}球，第 ${idx+1} 颗" data-marble-color="${color}" ${canClickMarble ? '' : 'disabled'} title="${COLOR_NAME[color]}色能量球（快捷键 ${idx + 1}）">
             ${marbleHTML(color, 'lg', `${COLOR_NAME[color]}色能量球`, dropCls)}
+            <span class="marble-key-badge" aria-hidden="true">${idx + 1}</span>
           </button>
         `;
       })
@@ -1205,15 +1235,17 @@
             extraCls += ' sub-target';
             actionButtons = `<button class="btn btn-gold" data-sub-file="${esc(card.id)}">⚡ 免费存档</button>`;
           } else if (isMain) {
-            if (canPay) extraCls += ' affordable';
+            if (canPay) {
+              extraCls += aff.usedConverterIds.length > 0 ? ' affordable via-converter' : ' affordable';
+            }
             actionButtons = `
-              <button class="btn ${canPay ? 'btn-green' : 'btn-ghost'}" data-build-card="${esc(card.id)}" data-build-source="display" ${canPay ? '' : 'disabled'}>
-                ${canPay ? (aff.usedConverterIds.length > 0 ? '转换建' : '建造') : cardState(card, aff)}
+              <button class="btn ${canPay ? (aff.usedConverterIds.length > 0 ? 'btn-secondary' : 'btn-green') : 'btn-ghost'}" data-build-card="${esc(card.id)}" data-build-source="display" ${canPay ? '' : 'disabled'}>
+                ${canPay ? (aff.usedConverterIds.length > 0 ? '🔄 转换建' : '建造') : cardState(card, aff)}
               </button>
               <button class="btn btn-ghost" data-file-card="${esc(card.id)}" ${canFileNow ? '' : 'disabled'}>存档</button>
             `;
           } else if (canPay) {
-            extraCls += ' affordable';
+            extraCls += aff.usedConverterIds.length > 0 ? ' affordable via-converter' : ' affordable';
           }
 
           const status = cardState(card, aff, isSubFreeL1 && lv === 1, isSubFile);
@@ -1333,9 +1365,9 @@
             stripExtraCls = 'sub-target';
             btnHtml = `<button class="btn btn-gold btn-xs" data-sub-free-build="${esc(card.id)}" data-sub-free-source="file">⚡ 免费建</button>`;
           } else if (isMain) {
-            if (canPay) stripExtraCls = 'affordable';
-            btnHtml = `<button class="btn ${canPay ? 'btn-green' : 'btn-ghost'} btn-xs" data-build-card="${esc(card.id)}" data-build-source="file" ${canPay ? '' : 'disabled'}>
-                 ${canPay ? (aff.usedConverterIds.length > 0 ? '转换建' : '建造') : '缺球'}
+            if (canPay) stripExtraCls = aff.usedConverterIds.length > 0 ? 'affordable via-converter' : 'affordable';
+            btnHtml = `<button class="btn ${canPay ? (aff.usedConverterIds.length > 0 ? 'btn-secondary' : 'btn-green') : 'btn-ghost'} btn-xs" data-build-card="${esc(card.id)}" data-build-source="file" ${canPay ? '' : 'disabled'}>
+                 ${canPay ? (aff.usedConverterIds.length > 0 ? '🔄 转换建' : '建造') : '缺球'}
                </button>`;
           }
           return `
@@ -1651,10 +1683,83 @@
       if (state.game) closePanel();
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]') && state.mobileDockOpen) closePanel();
-      if (['Enter',' '].includes(e.key) && e.target.matches('.card-hit')) {
+      const target = e.target;
+      const inInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (document.querySelector('dialog[open]')) return;
+        if (!$('buildModal').classList.contains('hidden')) {
+          audio.uiClick();
+          $('buildModal').classList.add('hidden');
+          state.pendingBuildConfirm = null;
+          return;
+        }
+        if (!$('rulesModal').classList.contains('hidden')) {
+          audio.uiClick();
+          $('rulesModal').classList.add('hidden');
+          return;
+        }
+        if (!$('endModal').classList.contains('hidden')) {
+          audio.uiClick();
+          state.dismissedResults = true;
+          $('endModal').classList.add('hidden');
+          return;
+        }
+        if (!$('sideDrawer').classList.contains('hidden')) {
+          audio.uiClick();
+          $('sideDrawer').classList.add('hidden');
+          return;
+        }
+        if (state.pickIndex != null) {
+          audio.uiClick();
+          state.pickIndex = null;
+          if (state.game) renderGameBoard();
+          return;
+        }
+        if (state.mobileDockOpen) {
+          closePanel();
+          return;
+        }
+      }
+
+      if (inInput || e.metaKey || e.ctrlKey || e.altKey) return;
+
+      // 桌面快捷拿球：1-6 快速预览/确认拿取滑道能量球，Enter 确认当前预览球
+      if (
+        state.game &&
+        state.game.status === 'playing' &&
+        !$('gameView').classList.contains('hidden') &&
+        !document.querySelector('dialog[open]') &&
+        $('buildModal').classList.contains('hidden') &&
+        $('rulesModal').classList.contains('hidden') &&
+        $('researchModal').classList.contains('hidden') &&
+        $('endModal').classList.contains('hidden')
+      ) {
+        if (e.key >= '1' && e.key <= '6') {
+          const idx = Number(e.key) - 1;
+          const btn = $('energyRowBox')?.querySelector(`[data-pick-index="${idx}"]`);
+          if (btn && !btn.disabled) {
+            e.preventDefault();
+            if (btn.dataset.pickAction === 'SUB_PICK') {
+              btn.click();
+            } else if (state.pickIndex === idx) {
+              $('confirmPick')?.click();
+            } else {
+              btn.click();
+            }
+          }
+          return;
+        }
+        if (e.key === 'Enter' && state.pickIndex != null && !target?.matches('button, a, .card-hit')) {
+          e.preventDefault();
+          $('confirmPick')?.click();
+          return;
+        }
+      }
+
+      if (['Enter',' '].includes(e.key) && target?.matches?.('.card-hit')) {
         e.preventDefault();
-        e.target.click();
+        target.click();
       }
     });
     document.addEventListener('click', e => {
@@ -2229,7 +2334,8 @@
       }
       if (marbleBtn && !marbleBtn.disabled) {
         const col = marbleBtn.dataset.marbleColor || 'blue';
-        audio.pick(col);
+        const comboStep = state.game?.turn?.comboCount || 0;
+        audio.pick(col, comboStep);
         const target = window.innerWidth >= 1024 ? $('dashEnergySlots') : $('compactMyHud');
         vfx.marbleFly(marbleBtn, target || $('dashboardPanel'), col);
         send({
