@@ -29,10 +29,15 @@ function reportOpenPlayYardMatch(payload) {
         timeout: 2500
       },
       (res) => {
+        if (res.statusCode && (res.statusCode < 200 || res.statusCode >= 300)) {
+          console.warn('[gizmos-opy] match report HTTP', res.statusCode);
+        }
         res.resume();
       }
     );
-    req.on('error', () => {});
+    req.on('error', (err) => {
+      console.warn('[gizmos-opy] match report failed:', err?.message || err);
+    });
     req.on('timeout', () => req.destroy());
     req.write(body);
     req.end();
@@ -693,25 +698,28 @@ class RoomManager {
         room.opyReported = true;
         const memberById = new Map(room.players.map((m) => [m.id, m]));
         const hasAi = Boolean(room.aiParticipated) || room.players.some((p) => p.isBot || p.autoBot);
-        const humanMembers = room.players.filter((p) => !p.isBot && !p.autoBot);
 
-        // 仅向 OpenPlayYard 上报纯真人对局（零 AI 机器人、零中途 AI 托管、至少 2 名实名平台玩家）
-        if (!hasAi && humanMembers.length >= 2 && Array.isArray(room.game.scoreboard) && room.game.scoreboard.length >= 2) {
+        // 只要开局有 >=2 名已登录真人玩家，无论是否有 AI 补位或中途 AI 接管均按原真人账号记账
+        if (Array.isArray(room.game.scoreboard) && room.game.scoreboard.length >= 2) {
           const winnerId = room.game.scoreboard[0].playerId;
-          const opyPlayers = room.game.scoreboard.map((r) => {
+          const opyPlayers = [];
+          for (const r of room.game.scoreboard) {
             const member = memberById.get(r.playerId);
-            return {
-              user_id: member?.userId || '',
-              is_winner: r.playerId === winnerId,
-              score: Number(r.totalVp) || 0,
-              is_bot: Boolean(r.isBot || member?.isBot || member?.autoBot)
-            };
-          });
-          if (opyPlayers.every((p) => !p.is_bot && /^\d+$/.test(String(p.user_id)))) {
+            const uid = member?.userId ? String(member.userId).trim() : '';
+            if (/^\d+$/.test(uid)) {
+              opyPlayers.push({
+                user_id: uid,
+                is_winner: r.playerId === winnerId,
+                score: Number(r.totalVp) || 0,
+                is_bot: false
+              });
+            }
+          }
+          if (opyPlayers.length >= 2) {
             reportOpenPlayYardMatch({
               match_id: `gizmos:${room.code}:${room.matchStartedAt || Date.now()}`,
               game_slug: 'gizmos',
-              has_ai: false,
+              has_ai: hasAi,
               players: opyPlayers
             });
           }

@@ -335,7 +335,7 @@ async function run() {
     assert.strictEqual(repB.is_winner, false);
     assert.strictEqual(repB.is_bot, false);
 
-    // 5b. Match with AI bot -> MUST NOT report
+    // 5b. Match with >=2 humans + AI bot -> MUST report human accounts
     const { code: botCode } = rm.createRoom('uA', 'ignoredA', idA);
     assert.ok(rm.joinRoom('uB', 'ignoredB', botCode, idB).ok);
     assert.ok(rm.addBot('uA').ok);
@@ -353,9 +353,11 @@ async function run() {
     assert.ok(rm.handleGameAction('uB', { type: 'PICK', index: 0 }).ok);
     assert.strictEqual(botRoom.status, 'finished');
     await sleep(60);
-    assert.strictEqual(mockOpy.received.length, 1, 'AI match must NOT be reported to OpenPlayYard');
+    assert.strictEqual(mockOpy.received.length, 2, 'Match with >=2 humans + AI bot MUST report human accounts');
+    assert.strictEqual(mockOpy.received[1].body.has_ai, true);
+    assert.strictEqual(mockOpy.received[1].body.players.length, 2);
 
-    // 5c. Match where a human leaves mid-game (AI takeover) -> MUST NOT report
+    // 5c. Match where a human leaves mid-game (AI takeover) -> MUST still report both original humans
     const { code: takeCode } = rm.createRoom('uA', 'ignoredA', idA);
     assert.ok(rm.joinRoom('uB', 'ignoredB', takeCode, idB).ok);
     assert.ok(rm.startGame('uA').ok);
@@ -366,7 +368,20 @@ async function run() {
     assert.ok(rm.handleGameAction('uA', { type: 'PICK', index: 0 }).ok);
     assert.strictEqual(takeRoom.status, 'finished');
     await sleep(60);
-    assert.strictEqual(mockOpy.received.length, 1, 'Mid-game AI takeover match must NOT be reported');
+    assert.strictEqual(mockOpy.received.length, 3, 'Mid-game AI takeover match with >=2 humans MUST still report');
+    assert.strictEqual(mockOpy.received[2].body.players.length, 2);
+
+    // 5d. Solo 1 human + AI bot -> MUST NOT report
+    const { code: soloCode } = rm.createRoom('uA', 'ignoredA', idA);
+    assert.ok(rm.addBot('uA').ok);
+    assert.ok(rm.startGame('uA').ok);
+    const soloRoom = rm.rooms.get(soloCode);
+    rm.clearBotTimer(soloRoom);
+    setupFinalTurn(soloRoom, 'uA', 'uA');
+    assert.ok(rm.handleGameAction('uA', { type: 'PICK', index: 0 }).ok);
+    assert.strictEqual(soloRoom.status, 'finished');
+    await sleep(60);
+    assert.strictEqual(mockOpy.received.length, 3, 'Solo 1-human + AI match must NOT be reported');
   } finally {
     rm.shutdown();
     await mockOpy.close();
